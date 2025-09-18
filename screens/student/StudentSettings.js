@@ -1,8 +1,8 @@
-// frontend/screens/student/StudentSettings.js
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Alert, Modal, TextInput } from "react-native";
 import { auth } from "../../backend/firebaseConfig";
 import { updatePassword } from "firebase/auth";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function StudentSettings({ navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
@@ -40,6 +40,12 @@ export default function StudentSettings({ navigation }) {
 
   return (
     <View style={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back" size={28} color="#FF7043" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>Settings</Text>
 
       <TouchableOpacity
@@ -55,14 +61,7 @@ export default function StudentSettings({ navigation }) {
       >
         <Text style={styles.buttonText}>Change Password</Text>
       </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.button, { backgroundColor: "#E53935" }]}
-        onPress={handleLogout}
-      >
-        <Text style={styles.buttonText}>Logout</Text>
-      </TouchableOpacity>
-
+      
       {/* Change Password Modal */}
       <Modal
         visible={modalVisible}
@@ -108,6 +107,8 @@ export default function StudentSettings({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#FFFDE7", alignItems: "center" },
+  backButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 26, fontWeight: "bold", color: "#4CAF50", marginBottom: 30 },
   button: {
     width: "100%",
@@ -137,6 +138,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 15,
     marginVertical: 10,
+    backgroundColor: "#FFF"
   },
   modalButton: {
     backgroundColor: "#FFA726",

@@ -1,49 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { 
-  View, Text, TouchableOpacity, StyleSheet, Animated, Dimensions, ScrollView 
-} from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Dimensions, ScrollView } from "react-native";
 import * as Speech from "expo-speech";
-import { FontAwesome5 } from '@expo/vector-icons'; // Vector icons
+import { FontAwesome5 } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 
 const { width, height } = Dimensions.get("window");
 
-// Story scenes using vector icons
 const storyScenes = [
-  { 
-    text: "Good morning, Coco! Let's pick some apples.", 
-    count: 5, 
-    icon: "cat",           // FontAwesome5 icon name
-    iconColor: "#FF7043",
-    objectIcon: "apple-alt", // falling object icon
-    objectColor: "#FF0000"
-  },
-  { 
-    text: "Now, let's count the balloons.", 
-    count: 4, 
-    icon: "cat",
-    iconColor: "#FF7043",
-    objectIcon: "balloon",
-    objectColor: "#2196F3"
-  },
-  { 
-    text: "Look at the twinkling stars.", 
-    count: 6, 
-    icon: "cat",
-    iconColor: "#FF7043",
-    objectIcon: "star",
-    objectColor: "#FFD700"
-  },
-  { 
-    text: "Fantastic! You counted all the objects! Great job!", 
-    count: 0, 
-    icon: "cat",
-    iconColor: "#FF7043",
-    objectIcon: "",
-    objectColor: ""
-  }
+  { text: "Good morning, Coco! Let's pick some apples.", count: 5, icon: "cat", iconColor: "#FF7043", objectIcon: "apple-alt", objectColor: "#FF0000" },
+  { text: "Now, let's count the balloons.", count: 4, icon: "cat", iconColor: "#FF7043", objectIcon: "balloon", objectColor: "#2196F3" },
+  { text: "Look at the twinkling stars.", count: 6, icon: "cat", iconColor: "#FF7043", objectIcon: "star", objectColor: "#FFD700" },
+  { text: "Fantastic! You counted all the objects! Great job!", count: 0, icon: "cat", iconColor: "#FF7043", objectIcon: "", objectColor: "" }
 ];
 
-export default function CountingStorybook() {
+export default function CountingStorybook({ navigation, route }) {
   const [sceneIndex, setSceneIndex] = useState(0);
   const [currentCount, setCurrentCount] = useState(0);
   const [fallingObjects, setFallingObjects] = useState([]);
@@ -54,18 +24,12 @@ export default function CountingStorybook() {
   useEffect(() => {
     Speech.stop();
     Speech.speak(scene.text, { rate: 0.9 });
-  }, [sceneIndex]);
-
-  useEffect(() => {
     setCurrentCount(0);
+
     if (scene.count > 0) {
       const objects = [];
       for (let i = 0; i < scene.count; i++) {
-        objects.push({
-          id: i,
-          anim: new Animated.Value(-50),
-          left: Math.random() * (width - 50),
-        });
+        objects.push({ id: i, anim: new Animated.Value(-50), left: Math.random() * (width - 50) });
       }
       setFallingObjects(objects);
 
@@ -78,6 +42,13 @@ export default function CountingStorybook() {
       });
     } else {
       setFallingObjects([]);
+      // Auto-navigate if last scene with count = 0
+      if (sceneIndex === storyScenes.length - 1) {
+        setTimeout(() => {
+          if (route.params?.onComplete) route.params.onComplete(); // Unlock next lesson
+          if (route.params?.nextLessonScreen) navigation.replace(route.params.nextLessonScreen);
+        }, 1000);
+      }
     }
   }, [sceneIndex]);
 
@@ -101,30 +72,29 @@ export default function CountingStorybook() {
           useNativeDriver: true,
         }).start(() => setConfetti(prev => prev.filter(cf => cf.id !== c.id)));
       });
-    }
-  };
 
-  const handleNextScene = () => {
-    if (sceneIndex < storyScenes.length - 1) {
-      setSceneIndex(sceneIndex + 1);
-    } else {
-      Speech.speak("Congratulations! You completed the counting story.");
+      if (currentCount + 1 === scene.count) {
+        setTimeout(() => {
+          setSceneIndex(sceneIndex + 1);
+        }, 500);
+      }
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Counting Storybook</Text>
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back" size={28} color="#FF7043" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
 
-      {/* Character Icon */}
+      <Text style={styles.title}>Counting Storybook</Text>
       <FontAwesome5 name={scene.icon} size={80} color={scene.iconColor} style={{ marginBottom: 10 }} />
 
-      {/* Story text */}
       <ScrollView style={{ maxHeight: 120 }}>
         <Text style={styles.storyText}>{scene.text}</Text>
       </ScrollView>
 
-      {/* Falling objects */}
       <View style={styles.objectsContainer}>
         {fallingObjects.map((obj, idx) => (
           <TouchableOpacity key={obj.id} onPress={() => handleTap(idx)}>
@@ -135,17 +105,8 @@ export default function CountingStorybook() {
         ))}
       </View>
 
-      {scene.count > 0 && (
-        <Text style={styles.progress}>Progress: {currentCount}/{scene.count}</Text>
-      )}
+      {scene.count > 0 && <Text style={styles.progress}>Progress: {currentCount}/{scene.count}</Text>}
 
-      {currentCount === scene.count && scene.count !== 0 && (
-        <TouchableOpacity style={styles.button} onPress={handleNextScene}>
-          <Text style={styles.buttonText}>Next Scene</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Confetti */}
       {confetti.map(c => (
         <Animated.Text
           key={c.id}
@@ -169,10 +130,10 @@ export default function CountingStorybook() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FFFDE7", alignItems: "center", paddingTop: 50 },
+  backButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginLeft: 20, marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 26, fontWeight: "bold", color: "#FF7043", marginBottom: 20, textAlign: "center" },
   storyText: { fontSize: 20, color: "#333", textAlign: "center", paddingHorizontal: 10, lineHeight: 28 },
   objectsContainer: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", minHeight: 250, marginTop: 20 },
   progress: { fontSize: 18, color: "#FF7043", marginTop: 20 },
-  button: { backgroundColor: "#FF7043", padding: 15, borderRadius: 20, alignItems: "center", marginTop: 20, width: "60%" },
-  buttonText: { color: "#FFF", fontSize: 18, fontWeight: "bold", textAlign: "center" },
 });

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from "react-native";
 import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../../backend/firebaseConfig";
+import { Ionicons } from "@expo/vector-icons";
 
-export default function TeacherStudentProgress({ route }) {
-  const studentId = route.params?.studentId; // passed from teacher view
+export default function TeacherStudentProgress({ route, navigation }) {
+  const studentId = route.params?.studentId;
   const [student, setStudent] = useState(null);
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,16 +13,10 @@ export default function TeacherStudentProgress({ route }) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch student info
         const studentRef = doc(db, "students", studentId);
         const studentSnap = await getDoc(studentRef);
-        if (studentSnap.exists()) {
-          setStudent(studentSnap.data());
-        } else {
-          console.log("Student not found");
-        }
+        if (studentSnap.exists()) setStudent(studentSnap.data());
 
-        // Fetch student progress
         const progressRef = collection(db, "studentProgress");
         const q = query(progressRef, where("studentId", "==", studentId));
         const querySnapshot = await getDocs(q);
@@ -33,7 +28,6 @@ export default function TeacherStudentProgress({ route }) {
         setLoading(false);
       }
     };
-
     fetchData();
   }, [studentId]);
 
@@ -55,6 +49,12 @@ export default function TeacherStudentProgress({ route }) {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back-outline" size={24} color="#FFF" />
+        <Text style={styles.backButtonText}>Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>{student.fullName}'s Progress</Text>
 
       {progress.length === 0 ? (
@@ -80,6 +80,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFDE7",
     alignItems: "center",
   },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    marginBottom: 15,
+    backgroundColor: "#FF7043",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  backButtonText: { color: "#FFF", fontWeight: "bold", fontSize: 16, marginLeft: 5 },
   title: {
     fontSize: 22,
     fontWeight: "bold",

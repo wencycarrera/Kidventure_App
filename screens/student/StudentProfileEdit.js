@@ -14,6 +14,7 @@ import {
 import { auth, db } from "../../backend/firebaseConfig";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { Picker } from "@react-native-picker/picker";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function StudentProfileEdit({ navigation }) {
   const [student, setStudent] = useState(null);
@@ -26,12 +27,12 @@ export default function StudentProfileEdit({ navigation }) {
   const [parentName, setParentName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [address, setAddress] = useState("");
-  const [grade, setGrade] = useState("");
-  const [section, setSection] = useState("");
+  const [gradeSection, setGradeSection] = useState("");
 
   const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString());
   const months = Array.from({ length: 12 }, (_, i) => (i + 1).toString());
-  const years = Array.from({ length: 15 }, (_, i) => (2025 - i).toString());
+  const currentYear = new Date().getFullYear();
+  const allowedYears = [currentYear - 6, currentYear - 7].map(String);
 
   useEffect(() => {
     const fetchStudent = async () => {
@@ -46,8 +47,7 @@ export default function StudentProfileEdit({ navigation }) {
           setAge(data.age || "");
           setGender(data.gender || "");
           setAddress(data.address || "");
-          setGrade(data.grade || "");
-          setSection(data.section || "");
+          setGradeSection(data.gradeSection || "");
           setParentName(data.parentName || "");
           setPhoneNumber(data.phoneNumber || "");
 
@@ -70,7 +70,7 @@ export default function StudentProfileEdit({ navigation }) {
   }, []);
 
   const handleUpdate = async () => {
-    if (!fullName || !age || !gender || !birthDay || !birthMonth || !birthYear || !parentName || !phoneNumber || !address || !grade || !section) {
+    if (!fullName || !age || !gender || !birthDay || !birthMonth || !birthYear || !parentName || !phoneNumber || !address || !gradeSection) {
       Alert.alert("Error", "Please fill all fields");
       return;
     }
@@ -85,8 +85,7 @@ export default function StudentProfileEdit({ navigation }) {
         parentName,
         phoneNumber,
         address,
-        grade,
-        section,
+        gradeSection,
       });
 
       Alert.alert("Success", "Profile updated successfully!");
@@ -105,11 +104,24 @@ export default function StudentProfileEdit({ navigation }) {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.container}>
+        {/* Back Button */}
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={28} color="#FF7043" />
+          <Text style={styles.backText}>Back</Text>
+        </TouchableOpacity>
+
         <Text style={styles.title}>Edit Profile</Text>
 
-        <TextInput placeholder="Full Name" style={styles.input} value={fullName} onChangeText={setFullName} />
-        <TextInput placeholder="Age" style={styles.input} value={age} onChangeText={setAge} keyboardType="numeric" />
+        {/* Full Name */}
+        <Text style={styles.label}>Full Name</Text>
+        <TextInput style={styles.input} value={fullName} onChangeText={setFullName} />
 
+        {/* Age */}
+        <Text style={styles.label}>Age</Text>
+        <TextInput style={styles.input} value={age} onChangeText={setAge} keyboardType="numeric" />
+
+        {/* Gender */}
+        <Text style={styles.label}>Gender</Text>
         <View style={styles.pickerContainer}>
           <Picker selectedValue={gender} onValueChange={(itemValue) => setGender(itemValue)}>
             <Picker.Item label="Select Gender" value="" />
@@ -119,6 +131,7 @@ export default function StudentProfileEdit({ navigation }) {
           </Picker>
         </View>
 
+        {/* Birthday */}
         <Text style={styles.label}>Birthday</Text>
         <View style={styles.birthdayRow}>
           <View style={styles.pickerContainerSmall}>
@@ -136,17 +149,28 @@ export default function StudentProfileEdit({ navigation }) {
           <View style={styles.pickerContainerSmall}>
             <Picker selectedValue={birthYear} onValueChange={setBirthYear}>
               <Picker.Item label="Year" value="" />
-              {years.map((y) => <Picker.Item key={y} label={y} value={y} />)}
+              {allowedYears.map((y) => <Picker.Item key={y} label={y} value={y} />)}
             </Picker>
           </View>
         </View>
 
-        <TextInput placeholder="Parent / Guardian Name" style={styles.input} value={parentName} onChangeText={setParentName} />
-        <TextInput placeholder="Phone Number" style={styles.input} value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
-        <TextInput placeholder="Grade" style={styles.input} value={grade} onChangeText={setGrade} />
-        <TextInput placeholder="Section" style={styles.input} value={section} onChangeText={setSection} />
-        <TextInput placeholder="Address" style={styles.input} value={address} onChangeText={setAddress} />
+        {/* Parent Name */}
+        <Text style={styles.label}>Parent / Guardian Name</Text>
+        <TextInput style={styles.input} value={parentName} onChangeText={setParentName} />
 
+        {/* Phone Number */}
+        <Text style={styles.label}>Phone Number</Text>
+        <TextInput style={styles.input} value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
+
+        {/* Grade & Section */}
+        <Text style={styles.label}>Grade & Section</Text>
+        <TextInput style={styles.input} value={gradeSection} onChangeText={setGradeSection} />
+
+        {/* Address */}
+        <Text style={styles.label}>Address</Text>
+        <TextInput style={styles.input} value={address} onChangeText={setAddress} />
+
+        {/* Update Button */}
         <TouchableOpacity style={styles.button} onPress={handleUpdate}>
           <Text style={styles.buttonText}>Update Profile</Text>
         </TouchableOpacity>
@@ -157,12 +181,14 @@ export default function StudentProfileEdit({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { padding: 20, alignItems: "center" },
+  backButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 26, fontWeight: "bold", color: "#4CAF50", marginBottom: 20, textAlign: "center" },
+  label: { alignSelf: "flex-start", marginTop: 10, marginBottom: 5, fontWeight: "bold" },
   input: { borderWidth: 1, borderColor: "#CCC", borderRadius: 10, padding: 15, marginVertical: 8, width: "100%", backgroundColor: "#FFF" },
   pickerContainer: { borderWidth: 1, borderColor: "#CCC", borderRadius: 10, width: "100%", marginVertical: 8, backgroundColor: "#FFF" },
   pickerContainerSmall: { flex: 1, borderWidth: 1, borderColor: "#CCC", borderRadius: 10, marginHorizontal: 4, backgroundColor: "#FFF" },
   birthdayRow: { flexDirection: "row", justifyContent: "space-between", width: "100%", marginVertical: 8 },
-  label: { alignSelf: "flex-start", marginTop: 10, marginBottom: 5, fontWeight: "bold" },
   button: { backgroundColor: "#FFA726", padding: 15, borderRadius: 20, alignItems: "center", marginTop: 20, width: "100%" },
   buttonText: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
 });

@@ -1,4 +1,3 @@
-// frontend/screens/teacher/TeacherProfile.js
 import React, { useEffect, useState, useCallback } from "react";
 import { 
   View, Text, StyleSheet, ActivityIndicator, Alert, ScrollView, Image, TouchableOpacity
@@ -6,6 +5,7 @@ import {
 import { auth, db } from "../../backend/firebaseConfig";
 import { doc, getDoc, deleteDoc } from "firebase/firestore";
 import { deleteUser } from "firebase/auth";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function TeacherProfile({ navigation }) {
   const [teacher, setTeacher] = useState(null);
@@ -16,12 +16,8 @@ export default function TeacherProfile({ navigation }) {
     try {
       const docRef = doc(db, "teachers", auth.currentUser.uid);
       const docSnap = await getDoc(docRef);
-
-      if (docSnap.exists()) {
-        setTeacher(docSnap.data());
-      } else {
-        Alert.alert("Error", "Teacher profile not found!");
-      }
+      if (docSnap.exists()) setTeacher(docSnap.data());
+      else Alert.alert("Error", "Teacher profile not found!");
     } catch (error) {
       console.log(error);
       Alert.alert("Error", "Failed to fetch teacher profile");
@@ -29,9 +25,7 @@ export default function TeacherProfile({ navigation }) {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchTeacher();
-  }, [fetchTeacher]);
+  useEffect(() => { fetchTeacher(); }, [fetchTeacher]);
 
   const handleDeleteAccount = () => {
     Alert.alert(
@@ -44,18 +38,13 @@ export default function TeacherProfile({ navigation }) {
           style: "destructive",
           onPress: async () => {
             try {
-              // Delete teacher document
               await deleteDoc(doc(db, "teachers", auth.currentUser.uid));
-              // Delete Firebase auth user
               await deleteUser(auth.currentUser);
               Alert.alert("Deleted", "Your account has been deleted.");
               navigation.replace("TeacherLogin");
             } catch (error) {
               console.log(error);
-              Alert.alert(
-                "Error",
-                "Failed to delete account. You may need to re-login to delete."
-              );
+              Alert.alert("Error", "Failed to delete account. You may need to re-login.");
             }
           },
         },
@@ -67,16 +56,20 @@ export default function TeacherProfile({ navigation }) {
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContainer}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back-outline" size={24} color="#FFF" />
+        <Text style={styles.backButtonText}>Back</Text>
+      </TouchableOpacity>
+
       <View style={styles.container}>
         <Text style={styles.title}>Teacher Profile</Text>
 
-        {/* Avatar */}
         <Image
-          source={require("../../assets/images/pic.jpg")} // replace with your avatar
+          source={require("../../assets/images/pic.jpg")}
           style={styles.avatar}
         />
 
-        {/* Profile Card */}
         <View style={styles.card}>
           <Text style={styles.label}>Full Name</Text>
           <Text style={styles.value}>{teacher.fullName}</Text>
@@ -94,8 +87,6 @@ export default function TeacherProfile({ navigation }) {
           <Text style={styles.value}>{teacher.birthday || "N/A"}</Text>
         </View>
 
-
-        {/* Delete Account Button */}
         <TouchableOpacity 
           style={[styles.button, { backgroundColor: "#E53935", marginTop: 10 }]} 
           onPress={handleDeleteAccount}
@@ -114,6 +105,17 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFDE7",
     alignItems: "center",
   },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    marginBottom: 15,
+    backgroundColor: "#FF7043",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  backButtonText: { color: "#FFF", fontWeight: "bold", fontSize: 16, marginLeft: 5 },
   container: { width: "100%", alignItems: "center" },
   title: {
     fontSize: 28,

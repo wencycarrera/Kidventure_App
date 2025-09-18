@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, BackHandler } from "react-native";
+import { Ionicons } from "@expo/vector-icons"; // ✅ icon for back button
 
 export default function AuthMenu({ navigation }) {
   useEffect(() => {
@@ -18,12 +19,21 @@ export default function AuthMenu({ navigation }) {
 
   return (
     <View style={styles.container}>
+      {/* 🔙 Back Button */}
+      <TouchableOpacity 
+        style={styles.backButton} 
+        onPress={() => navigation.navigate("WelcomeScreen")}
+      >
+        <Ionicons name="arrow-back-outline" size={24} color="#FF7043" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>Who is using this app?</Text>
 
       <View style={styles.buttonRow}>
         <TouchableOpacity
           style={[styles.button, { backgroundColor: "#FFA726" }]}
-          onPress={() => navigation.navigate("StudentAuth")} // ✅ Goes to StudentAuth now
+          onPress={() => navigation.navigate("StudentAuth")}
         >
           <Text style={styles.buttonText}>Student</Text>
         </TouchableOpacity>
@@ -46,6 +56,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 20,
+  },
+  backButton: {
+    position: "absolute",
+    top: 50,
+    left: 20,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  backText: {
+    marginLeft: 5,
+    color: "#FF7043",
+    fontSize: 16,
+    fontWeight: "bold",
   },
   title: {
     fontSize: 28,

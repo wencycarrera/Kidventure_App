@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Alert } from "react-native";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db, auth } from "../../backend/firebaseConfig";
+import { db } from "../../backend/firebaseConfig";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function ActivityDetailScreen({ route, navigation }) {
   const { activityId, studentId } = route.params;
@@ -21,7 +22,6 @@ export default function ActivityDetailScreen({ route, navigation }) {
           Alert.alert("Error", "Activity not found!");
         }
 
-        // Check if student already completed
         const progressRef = doc(db, "studentProgress", `${studentId}_${activityId}`);
         const progressSnap = await getDoc(progressRef);
         if (progressSnap.exists()) setCompleted(progressSnap.data().completed);
@@ -71,6 +71,12 @@ export default function ActivityDetailScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back" size={28} color="#9C27B0" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>{activity.title}</Text>
       <Text style={styles.description}>{activity.description || "No description provided."}</Text>
 
@@ -87,14 +93,11 @@ export default function ActivityDetailScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#FFFDE7" },
+  backButton: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#9C27B0", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 22, fontWeight: "bold", color: "#9C27B0", marginBottom: 15 },
   description: { fontSize: 16, marginBottom: 20, color: "#4A148C" },
-  button: {
-    backgroundColor: "#9C27B0",
-    padding: 15,
-    borderRadius: 10,
-    alignItems: "center",
-  },
+  button: { backgroundColor: "#9C27B0", padding: 15, borderRadius: 10, alignItems: "center" },
   buttonText: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
   emptyText: { fontSize: 18, color: "#9C27B0", textAlign: "center", marginTop: 50 },
 });

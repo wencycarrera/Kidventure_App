@@ -1,17 +1,18 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Modal,
+  Alert
 } from "react-native";
 import { Picker } from "@react-native-picker/picker";
-import { Ionicons } from "@expo/vector-icons"; 
+import { Ionicons } from "@expo/vector-icons";
 import { auth, db } from "../../backend/firebaseConfig";
 import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { setDoc, doc } from "firebase/firestore";
@@ -24,43 +25,56 @@ export default function StudentRegister({ navigation }) {
   const [birthDay, setBirthDay] = useState("");
   const [birthMonth, setBirthMonth] = useState("");
   const [birthYear, setBirthYear] = useState("");
-  const [grade, setGrade] = useState("");
-  const [section, setSection] = useState("");
+  const [gradeSection, setGradeSection] = useState("");
   const [parentName, setParentName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [address, setAddress] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
-  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const [errors, setErrors] = useState({});
+  const [verificationModalVisible, setVerificationModalVisible] = useState(false);
 
   const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString());
-  const months = Array.from({ length: 12 }, (_, i) => (i + 1).toString());
-  const years = ["2018", "2017"]; // Only allow years matching age 6–7 in 2025
+  const months = [
+    "January","February","March","April","May","June",
+    "July","August","September","October","November","December"
+  ];
+  const currentYear = new Date().getFullYear();
+  const allowedYears = [currentYear - 6, currentYear - 7].map(String);
+
+  // Auto calculate age
+  useEffect(() => {
+    if (birthDay && birthMonth && birthYear) {
+      const today = new Date();
+      const birthDate = new Date(`${birthMonth} ${birthDay}, ${birthYear}`);
+      let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) calculatedAge--;
+      setAge(calculatedAge.toString());
+    }
+  }, [birthDay, birthMonth, birthYear]);
+
+  const validateFields = () => {
+    let tempErrors = {};
+    if (!fullName) tempErrors.fullName = "Please fill out this field";
+    if (!birthDay || !birthMonth || !birthYear) tempErrors.birthday = "Please fill out this field";
+    if (!gender) tempErrors.gender = "Please select gender";
+    if (!gradeSection) tempErrors.gradeSection = "Please fill out this field";
+    if (!parentName) tempErrors.parentName = "Please fill out this field";
+    if (!phoneNumber) tempErrors.phoneNumber = "Please fill out this field";
+    else if (!/^\d{11}$/.test(phoneNumber)) tempErrors.phoneNumber = "Phone number must be 11 digits";
+    if (!address) tempErrors.address = "Please fill out this field";
+    if (!email) tempErrors.email = "Please fill out this field";
+    if (!password) tempErrors.password = "Please fill out this field";
+    setErrors(tempErrors);
+    return Object.keys(tempErrors).length === 0;
+  };
 
   const handleRegister = async () => {
-    if (!fullName || !age || !gender || !birthDay || !birthMonth || !birthYear || !grade || !section || !parentName || !phoneNumber || !address || !email || !password) {
-      Alert.alert("Error", "Please fill all fields");
-      return;
-    }
-
-    // Age validation: must be 6 or 7
-    const numericAge = parseInt(age);
-    if (isNaN(numericAge) || numericAge < 6 || numericAge > 7) {
-      Alert.alert("Error", "Age must be 6 or 7 years old");
-      return;
-    }
-
-    // Phone number validation: exactly 11 digits
-    if (!/^\d{11}$/.test(phoneNumber)) {
-      Alert.alert("Error", "Phone number must be exactly 11 digits");
-      return;
-    }
-
-    // Email validation
-    if (!isValidEmail(email)) {
-      Alert.alert("Error", "Please enter a valid email address");
+    if (!validateFields()) return;
+    if (parseInt(age) < 6 || parseInt(age) > 7) {
+      Alert.alert("Error", "Age must be 6 or 7");
       return;
     }
 
@@ -68,14 +82,12 @@ export default function StudentRegister({ navigation }) {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // Save in "students" collection
       await setDoc(doc(db, "students", user.uid), {
         fullName,
-        age: numericAge,
+        age,
         gender,
-        birthday: `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`,
-        grade,
-        section,
+        birthday: `${birthYear}-${birthMonth.padStart(2,"0")}-${birthDay.padStart(2,"0")}`,
+        gradeSection,
         parentName,
         phoneNumber,
         address,
@@ -83,121 +95,134 @@ export default function StudentRegister({ navigation }) {
         enrollmentDate: new Date().toISOString().split("T")[0],
       });
 
-      // Save general profile in "users" collection
       await createUserProfile(user.uid, "student", fullName);
-
-      // Send verification email
       await sendEmailVerification(user);
 
-      Alert.alert(
-        "Success",
-        "Registration successful! A verification email has been sent. Please verify your email before logging in."
-      );
-
-      navigation.navigate("StudentLogin");
+      // Show verification modal
+      setVerificationModalVisible(true);
     } catch (error) {
       Alert.alert("Error", error.message);
     }
   };
 
+  const checkEmailVerification = async () => {
+    const user = auth.currentUser;
+    await user.reload();
+    if (user.emailVerified) {
+      setVerificationModalVisible(false);
+      Alert.alert("Success", "Successfully verified!");
+      navigation.replace("StudentDashboard");
+    }
+  };
+
+  const renderInput = (label, value, setter, error, keyboardType = "default", secure = false, editable = true) => (
+    <View style={{ width: "100%", marginBottom: 8 }}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        placeholder={error ? error : `Enter ${label}`}
+        placeholderTextColor={error ? "red" : "#999"}
+        style={[styles.input, error && { borderColor: "red" }]}
+        value={value}
+        onChangeText={setter}
+        keyboardType={keyboardType}
+        secureTextEntry={secure}
+        editable={editable}
+      />
+    </View>
+  );
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         <View style={styles.container}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={28} color="#FF7043" />
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
+
           <Text style={styles.title}>Student Registration</Text>
 
-          <TextInput
-            placeholder="Full Name"
-            style={styles.input}
-            value={fullName}
-            onChangeText={setFullName}
-          />
+          {renderInput("Full Name", fullName, setFullName, errors.fullName)}
 
-          {/* Age input with restriction */}
-          <TextInput
-            placeholder="Age (6-7)"
-            style={styles.input}
-            value={age}
-            onChangeText={(text) => {
-              const numeric = text.replace(/[^0-9]/g, "");
-              if (numeric === "" || parseInt(numeric) < 6) {
-                setAge("6");
-              } else if (parseInt(numeric) > 7) {
-                setAge("7");
-              } else {
-                setAge(numeric);
-              }
-            }}
-            keyboardType="numeric"
-          />
+          <Text style={styles.label}>Birthday</Text>
+          <View style={styles.birthdayRow}>
+            <View style={styles.pickerContainerMonth}>
+              <Picker selectedValue={birthMonth} onValueChange={setBirthMonth} style={styles.picker}>
+                <Picker.Item label="Month" value="" />
+                {months.map((m, i) => <Picker.Item key={i} label={m} value={m} />)}
+              </Picker>
+            </View>
+            <View style={styles.pickerContainerSmall}>
+              <Picker selectedValue={birthDay} onValueChange={setBirthDay} style={styles.picker}>
+                <Picker.Item label="Day" value="" />
+                {days.map(d => <Picker.Item key={d} label={d} value={d} />)}
+              </Picker>
+            </View>
+            <View style={styles.pickerContainerSmall}>
+              <Picker selectedValue={birthYear} onValueChange={setBirthYear} style={styles.picker}>
+                <Picker.Item label="Year" value="" />
+                {allowedYears.map(y => <Picker.Item key={y} label={y} value={y} />)}
+              </Picker>
+            </View>
+          </View>
 
+          {renderInput("Age", age, setAge, errors.age, "numeric", false, false)}
+
+          <Text style={styles.label}>Gender</Text>
           <View style={styles.pickerContainer}>
-            <Picker selectedValue={gender} onValueChange={(v) => setGender(v)} style={styles.picker}>
-              <Picker.Item label="Select Gender" value="" />
+            <Picker selectedValue={gender} onValueChange={setGender} style={styles.picker}>
+              <Picker.Item label={errors.gender || "Select Gender"} value="" color={errors.gender ? "red" : "#000"} />
               <Picker.Item label="Male" value="Male" />
               <Picker.Item label="Female" value="Female" />
               <Picker.Item label="Other" value="Other" />
             </Picker>
           </View>
 
-          <Text style={styles.label}>Birthday</Text>
-          <View style={styles.birthdayRow}>
-            <View style={styles.pickerContainerSmall}>
-              <Picker selectedValue={birthDay} onValueChange={setBirthDay} style={styles.picker}>
-                <Picker.Item label="Day" value="" />
-                {days.map((d) => <Picker.Item key={d} label={d} value={d} />)}
-              </Picker>
+          {renderInput("Grade & Section", gradeSection, setGradeSection, errors.gradeSection)}
+          {renderInput("Parent / Guardian Name", parentName, setParentName, errors.parentName)}
+          {renderInput("Phone Number", phoneNumber, setPhoneNumber, errors.phoneNumber, "phone-pad")}
+          {renderInput("Address", address, setAddress, errors.address)}
+          {renderInput("Email", email, setEmail, errors.email, "email-address")}
+
+          <View style={{ width: "100%", marginBottom: 8 }}>
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.passwordContainer}>
+              <TextInput
+                placeholder={errors.password ? errors.password : "Enter Password"}
+                placeholderTextColor={errors.password ? "red" : "#999"}
+                style={[styles.inputPassword, errors.password && { borderColor: "red" }]}
+                value={password}
+                onChangeText={(text) => { setPassword(text); if (errors.password) setErrors(prev => ({...prev, password:""})); }}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <Ionicons name={showPassword ? "eye" : "eye-off"} size={24} color="#888" />
+              </TouchableOpacity>
             </View>
-            <View style={styles.pickerContainerSmall}>
-              <Picker selectedValue={birthMonth} onValueChange={setBirthMonth} style={styles.picker}>
-                <Picker.Item label="Month" value="" />
-                {months.map((m) => <Picker.Item key={m} label={m} value={m} />)}
-              </Picker>
-            </View>
-            <View style={styles.pickerContainerSmall}>
-              <Picker selectedValue={birthYear} onValueChange={setBirthYear} style={styles.picker}>
-                <Picker.Item label="Year" value="" />
-                {years.map((y) => <Picker.Item key={y} label={y} value={y} />)}
-              </Picker>
-            </View>
-          </View>
-
-          <TextInput placeholder="Grade Level" style={styles.input} value={grade} onChangeText={setGrade} />
-          <TextInput placeholder="Section" style={styles.input} value={section} onChangeText={setSection} />
-          <TextInput placeholder="Parent / Guardian Name" style={styles.input} value={parentName} onChangeText={setParentName} />
-
-          {/* Phone number input with restriction */}
-          <TextInput
-            placeholder="Phone Number (11 digits)"
-            style={styles.input}
-            value={phoneNumber}
-            onChangeText={(text) => {
-              const numeric = text.replace(/[^0-9]/g, "");
-              if (numeric.length <= 11) {
-                setPhoneNumber(numeric);
-              }
-            }}
-            keyboardType="phone-pad"
-          />
-
-          <TextInput placeholder="Address" style={styles.input} value={address} onChangeText={setAddress} />
-          <TextInput placeholder="Email" style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" />
-
-          <View style={styles.passwordContainer}>
-            <TextInput placeholder="Password" style={styles.inputPassword} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-              <Ionicons name={showPassword ? "eye" : "eye-off"} size={24} color="#888" />
-            </TouchableOpacity>
           </View>
 
           <TouchableOpacity style={styles.button} onPress={handleRegister}>
             <Text style={styles.buttonText}>Register</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => navigation.navigate("StudentLogin")} style={styles.loginLink}>
+          <TouchableOpacity onPress={() => navigation.navigate("StudentLogin")} style={{ marginTop: 20 }}>
             <Text style={styles.loginText}>Already have an account? Login</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Verification Modal */}
+        <Modal transparent visible={verificationModalVisible} animationType="fade">
+          <View style={styles.overlay}>
+            <View style={styles.alertBox}>
+              <Text style={styles.message}>
+                Registration successful! Please verify your email to continue.
+              </Text>
+              <TouchableOpacity style={styles.button} onPress={checkEmailVerification}>
+                <Text style={styles.buttonText}>Check Verification</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -206,17 +231,22 @@ export default function StudentRegister({ navigation }) {
 const styles = StyleSheet.create({
   scrollContainer: { flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "#FFFDE7" },
   container: { width: "100%", alignItems: "center" },
+  backButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 28, fontWeight: "bold", color: "#FF7043", textAlign: "center", marginBottom: 20 },
-  input: { borderWidth: 1, borderColor: "#CCC", borderRadius: 10, padding: 15, marginVertical: 8, backgroundColor: "#FFF", width: "100%" },
-  pickerContainer: { borderWidth: 1, borderColor: "#CCC", borderRadius: 10, width: "100%", marginVertical: 8, backgroundColor: "#FFF" },
-  pickerContainerSmall: { flex: 1, borderWidth: 1, borderColor: "#CCC", borderRadius: 10, marginHorizontal: 4, backgroundColor: "#FFF" },
-  picker: { width: "100%", height: 50 },
+  input: { borderWidth: 1, borderColor: "#CCC", borderRadius: 10, padding: 15, backgroundColor: "#FFF", width: "100%" },
+  pickerContainer: { borderWidth: 1, borderColor: "#CCC", borderRadius: 15, width: "100%", marginVertical: 8, backgroundColor: "#FFF" },
+  pickerContainerMonth: { flex: 2, borderWidth: 1, borderColor: "#CCC", borderRadius: 15, marginRight: 4, backgroundColor: "#FFF", justifyContent: "center" },
+  pickerContainerSmall: { flex: 1, borderWidth: 1, borderColor: "#CCC", borderRadius: 15, marginHorizontal: 4, backgroundColor: "#FFF", justifyContent: "center" },
   birthdayRow: { flexDirection: "row", justifyContent: "space-between", width: "100%", marginVertical: 8 },
-  passwordContainer: { flexDirection: "row", alignItems: "center", width: "100%", borderWidth: 1, borderColor: "#CCC", borderRadius: 15, paddingHorizontal: 10, backgroundColor: "#FFF", marginVertical: 8 },
-  inputPassword: { flex: 1, paddingVertical: 15, paddingHorizontal: 0 },
+  picker: { flex: 1, height: 60 },
+  passwordContainer: { flexDirection: "row", alignItems: "center", width: "100%", borderWidth: 1, borderColor: "#CCC", borderRadius: 15, paddingHorizontal: 10, backgroundColor: "#FFF" },
+  inputPassword: { flex: 1, paddingVertical: 15 },
   button: { backgroundColor: "#FFA726", padding: 15, borderRadius: 20, alignItems: "center", marginTop: 20, width: "100%" },
   buttonText: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
-  loginLink: { marginTop: 20 },
+  label: { alignSelf: "flex-start", marginBottom: 5, fontWeight: "bold" },
   loginText: { color: "#FF7043", fontWeight: "bold", textDecorationLine: "underline" },
-  label: { alignSelf: "flex-start", marginTop: 10, marginBottom: 5, fontWeight: "bold" },
+  overlay: { flex:1, justifyContent:"center", alignItems:"center", backgroundColor:"rgba(0,0,0,0.5)" },
+  alertBox: { width:"80%", padding:20, backgroundColor:"#fff", borderRadius:15, alignItems:"center" },
+  message: { fontSize:16, marginBottom:20, textAlign:"center" },
 });

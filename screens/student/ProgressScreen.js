@@ -1,22 +1,33 @@
-// frontend/screens/student/ProgressScreen.js
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator, FlatList } from "react-native";
+import { View, Text, StyleSheet, ActivityIndicator, FlatList, TouchableOpacity } from "react-native";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../backend/firebaseConfig";
-import { ProgressBar } from "react-native-paper"; // or custom View bar
+import { ProgressBar } from "react-native-paper";
+import { Ionicons } from "@expo/vector-icons";
 
-export default function ProgressScreen({ route }) {
-  const studentId = route.params?.studentId || "AIvc9xbh6dZ6e9TRgJ3rfo8cyT73"; 
+export default function ProgressScreen({ navigation, route }) {
+  const studentId = route.params?.studentId;
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Example lessons/exercises structure
   const lessons = [
-    { id: "lesson1", title: "Counting & Number Visualization", type: "Lesson" },
-    { id: "lesson2", title: "Ordering & Comparing Numbers", type: "Lesson" },
-    { id: "exercise1", title: "Counting Exercise", type: "Exercise" },
-    { id: "exercise2", title: "Ordering Exercise", type: "Exercise" },
-    { id: "exercise3", title: "Ordinal Exercise", type: "Exercise" },
+    { id: "lesson1", title: "Counting & Number Visualization", screen: "CountingLesson" },
+    { id: "lesson2", title: "Ordering & Comparing Numbers", screen: "OrderingComparingLesson" },
+    { id: "lesson3", title: "Comparing Numbers Using >, <, =", screen: "OrderingComparingLesson" },
+    { id: "lesson4", title: "Ordinal Numbers", screen: "OrdinalLesson" },
+    { id: "lesson5", title: "Place Value & Renaming Numbers", screen: "PlaceValueLesson" },
+    { id: "lesson6", title: "Skip Counting by 2s, 5s, 10s", screen: "SkipCountingLesson" },
+    { id: "lesson7", title: "Money Recognition", screen: "MoneyRecognitionLesson" },
+  ];
+
+  const exercises = [
+    { id: "exercise1", title: "Counting Exercise", screen: "CountingExercise" },
+    { id: "exercise2", title: "Ordering Exercise", screen: "OrderingExercise" },
+    { id: "exercise3", title: "Comparing Numbers Exercise", screen: "OrderingComparingExercise" },
+    { id: "exercise4", title: "Ordinal Exercise", screen: "OrdinalExercise" },
+    { id: "exercise5", title: "Place Value Exercise", screen: "PlaceValueExercise" },
+    { id: "exercise6", title: "Skip Counting Exercise", screen: "SkipCountingExercise" },
+    { id: "exercise7", title: "Money Exercise", screen: "MoneyExercise" },
   ];
 
   useEffect(() => {
@@ -35,7 +46,6 @@ export default function ProgressScreen({ route }) {
         setLoading(false);
       }
     };
-
     fetchStudent();
   }, [studentId]);
 
@@ -55,28 +65,58 @@ export default function ProgressScreen({ route }) {
     );
   }
 
-  const renderItem = ({ item }) => {
-    // Fetch progress from student data, e.g., student.progress.lesson1 = 0.3
+  const handleNavigate = (item) => {
+    // Navigate to Lessons or Exercises screen with selected item
+    const isLesson = item.id.startsWith("lesson");
+    if (isLesson) {
+      navigation.navigate("LessonsQ1", {
+        selectedLessonId: item.id,
+        studentId: studentId,
+      });
+    } else {
+      navigation.navigate("ExerciseQ1", {
+        selectedExerciseId: item.id,
+        studentId: studentId,
+      });
+    }
+  };
+
+  const renderProgressItem = ({ item }) => {
     const progress = student.progress?.[item.id] || 0;
 
     return (
-      <View style={styles.card}>
+      <TouchableOpacity style={styles.card} onPress={() => handleNavigate(item)}>
         <Text style={styles.cardTitle}>{item.title}</Text>
-        <Text style={styles.cardType}>{item.type}</Text>
         <ProgressBar progress={progress} color="#FF7043" style={styles.progressBar} />
         <Text style={styles.progressText}>{Math.round(progress * 100)}% done</Text>
-      </View>
+      </TouchableOpacity>
     );
   };
 
   return (
     <View style={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back" size={28} color="#FF7043" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
+
       <Text style={styles.title}>Progress of {student.fullName}</Text>
+
+      <Text style={styles.sectionHeader}>Lessons</Text>
       <FlatList
         data={lessons}
         keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingVertical: 20 }}
+        renderItem={renderProgressItem}
+        scrollEnabled={false}
+      />
+
+      <Text style={styles.sectionHeader}>Exercises</Text>
+      <FlatList
+        data={exercises}
+        keyExtractor={(item) => item.id}
+        renderItem={renderProgressItem}
+        scrollEnabled={false}
       />
     </View>
   );
@@ -84,16 +124,13 @@ export default function ProgressScreen({ route }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#FFFDE7" },
+  backButton: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
   title: { fontSize: 22, fontWeight: "bold", color: "#FF7043", textAlign: "center", marginBottom: 20 },
+  sectionHeader: { fontSize: 20, fontWeight: "bold", color: "#6A1B9A", marginVertical: 10 },
   errorText: { fontSize: 18, color: "red", textAlign: "center" },
-  card: {
-    backgroundColor: "#F3E5F5",
-    padding: 15,
-    borderRadius: 15,
-    marginBottom: 15,
-  },
-  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#6A1B9A" },
-  cardType: { fontSize: 14, color: "#512DA8", marginBottom: 10 },
+  card: { backgroundColor: "#F3E5F5", padding: 15, borderRadius: 15, marginBottom: 15 },
+  cardTitle: { fontSize: 16, fontWeight: "bold", color: "#6A1B9A", marginBottom: 5 },
   progressBar: { height: 10, borderRadius: 5, marginBottom: 5 },
   progressText: { fontSize: 14, color: "#6A1B9A", textAlign: "right" },
 });

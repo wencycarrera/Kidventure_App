@@ -6,6 +6,14 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import WelcomeScreen from "./screens/app/WelcomeScreen";
 import AuthMenu from "./screens/app/AuthMenu";
 
+// ── Admin Auth ───────────────────────────
+import AdminDashboard from "./screens/auth/AdminDashboard";
+
+// ── Student Auth ───────────────────────────
+import StudentAuth from "./screens/auth/StudentAuth";
+import StudentLogin from "./screens/auth/StudentLogin";
+import StudentRegister from "./screens/auth/StudentRegister";
+
 // ── Student Screens ─────────────────────────
 import StudentDashboard from "./screens/student/StudentDashboard";
 import ProgressScreen from "./screens/student/ProgressScreen";
@@ -15,12 +23,6 @@ import StudentSettings from "./screens/student/StudentSettings";
 import StudentActivitiesScreen from "./screens/student/StudentActivitiesScreen";
 import ActivityDetailScreen from "./screens/student/ActivityDetailScreen";
 import StudentListScreen from "./screens/student/StudentListScreen";
-
-// ── Student Auth ───────────────────────────
-import StudentMenu from "./screens/auth/StudentMenu";
-import StudentAuth from "./screens/auth/StudentAuth";
-import StudentLogin from "./screens/auth/StudentLogin";
-import StudentRegister from "./screens/auth/StudentRegister";
 
 // ── Student Lessons Q1 ─────────────────────
 import LessonsQ1 from "./screens/lessons/LessonsQ1";
@@ -60,11 +62,11 @@ import TeacherAuth from "./screens/auth/TeacherAuth";
 import TeacherLogin from "./screens/auth/TeacherLogin";
 import TeacherRegister from "./screens/auth/TeacherRegister";
 import TeacherDashboard from "./screens/teacher/TeacherDashboard";
-import MonitoringScreenTeacher from "./screens/teacher/MonitoringScreen";
 import TeacherProfile from "./screens/teacher/TeacherProfile";
 import TeacherProfileEdit from "./screens/teacher/TeacherProfileEdit";
 import TeacherSettings from "./screens/teacher/TeacherSettings";
 import TeacherActivities from './screens/teacher/TeacherActivities';
+import TeacherMaterials from './screens/teacher/TeacherMaterials';
 import TeacherStudentProgress from "./screens/teacher/TeacherStudentProgress";
 
 const Stack = createNativeStackNavigator();
@@ -95,7 +97,6 @@ export default function App() {
         <Stack.Screen name="StudentAuth" component={StudentAuth} />
         <Stack.Screen name="StudentLogin" component={StudentLogin} />
         <Stack.Screen name="StudentRegister" component={StudentRegister} />
-        <Stack.Screen name="StudentMenu" component={StudentMenu} />
 
         {/* ── Lessons Q1 ── */}
         <Stack.Screen name="CountingLesson" component={CountingLesson} />
@@ -132,11 +133,11 @@ export default function App() {
         <Stack.Screen name="TeacherLogin" component={TeacherLogin} />
         <Stack.Screen name="TeacherRegister" component={TeacherRegister} />
         <Stack.Screen name="TeacherDashboard" component={TeacherDashboard} />
-        <Stack.Screen name="MonitoringScreenTeacher" component={MonitoringScreenTeacher} />
         <Stack.Screen name="TeacherProfile" component={TeacherProfile} />
         <Stack.Screen name="TeacherProfileEdit" component={TeacherProfileEdit} />
         <Stack.Screen name="TeacherSettings" component={TeacherSettings} />
         <Stack.Screen name="TeacherActivities" component={TeacherActivities} />
+        <Stack.Screen name="TeacherMaterials" component={TeacherMaterials} />
         <Stack.Screen name="TeacherStudentProgress" component={TeacherStudentProgress} />
 
 

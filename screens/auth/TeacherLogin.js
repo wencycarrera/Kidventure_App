@@ -1,77 +1,186 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+} from "react-native";
 import { auth, db } from "../../backend/firebaseConfig";
-import { signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged } from "firebase/auth";
+import {
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  onAuthStateChanged,
+  signOut,
+} from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { Ionicons } from "@expo/vector-icons";
+
+const showAlert = (title, message) => {
+  if (Platform.OS === "web") {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    alert(`${title}\n\n${message}`);
+  }
+};
 
 export default function TeacherLogin({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [emailError, setEmailError] = useState(false);
+  const [passwordError, setPasswordError] = useState(false);
 
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        try {
+          await user.reload();
+          if (!user.emailVerified) {
+            showAlert(
+              "Email not verified",
+              "Please verify your email before accessing your dashboard."
+            );
+            setLoading(false);
+            return;
+          }
+
+          const userDoc = await getDoc(doc(db, "teachers", user.uid));
+          if (!userDoc.exists()) {
+            await signOut(auth);
+            showAlert(
+              "Account Missing",
+              "Your teacher record was not found. Please register again."
+            );
+          } else {
+            navigation.replace("TeacherDashboard", { teacherId: user.uid });
+          }
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [navigation]);
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Please fill all fields");
-      return;
-    }
+    let hasError = false;
+    if (!email.trim()) {
+      setEmailError(true);
+      hasError = true;
+    } else setEmailError(false);
+
+    if (!password.trim()) {
+      setPasswordError(true);
+      hasError = true;
+    } else setPasswordError(false);
+
+    if (hasError) return;
 
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
+      await user.reload();
       if (!user.emailVerified) {
-        Alert.alert("Email not verified", "Please verify your email before logging in.");
+        showAlert("Email not verified", "Please verify your email before logging in.");
         return;
       }
 
-      const userDoc = await getDoc(doc(db, "teachers", user.uid));
+      const userDocRef = doc(db, "teachers", user.uid);
+      const userDoc = await getDoc(userDocRef);
       if (!userDoc.exists()) {
-        Alert.alert("Error", "This account is not registered as a teacher.");
+        showAlert("Account Missing", "This account has no teacher record. Please register again.");
+        await signOut(auth);
         return;
       }
 
-      Alert.alert("Success", "Logged in successfully!");
-      navigation.replace("TeacherDashboard");
+      showAlert("Success", "Logged in successfully!");
+      navigation.replace("TeacherDashboard", { teacherId: user.uid });
     } catch (error) {
-      Alert.alert("Error", error.message);
+      if (error.code === "auth/user-not-found") {
+        showAlert("Account Deleted", "This email is not registered. It may have been deleted.");
+      } else if (error.code === "auth/wrong-password") {
+        showAlert("Error", "Incorrect password. Try again.");
+      } else {
+        showAlert("Error", error.message);
+      }
     }
   };
 
   const handleForgotPassword = async () => {
-    if (!email) {
-      Alert.alert("Error", "Please enter your email to reset password.");
+    if (!email.trim()) {
+      setEmailError(true);
+      showAlert("Error", "Please enter your email to reset password.");
       return;
     }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      showAlert("Error", "Please enter a valid email address.");
+      return;
+    }
+
     try {
       await sendPasswordResetEmail(auth, email);
-      Alert.alert("Success", "Password reset email sent! Check your inbox.");
+      showAlert("Success", "Password reset email sent! Check your inbox.");
+      setEmailError(false);
     } catch (error) {
-      Alert.alert("Error", error.message);
+      if (error.code === "auth/user-not-found") {
+        showAlert("Error", "No account found with this email.");
+      } else {
+        showAlert("Error", error.message);
+      }
     }
   };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#FF7043" />
+        <Text>Checking login session...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
       <View style={styles.container}>
+        {/* Back Button */}
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={28} color="#FF7043" />
+          <Text style={styles.backText}>Back</Text>
+        </TouchableOpacity>
+
         <Text style={styles.title}>Teacher Login</Text>
 
         <TextInput
-          placeholder="Email"
-          style={styles.input}
+          placeholder={emailError ? "Please fill in email" : "Email"}
+          style={[styles.input, emailError && { borderColor: "red" }]}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(text) => {
+            setEmail(text);
+            setEmailError(false);
+          }}
           keyboardType="email-address"
           autoCapitalize="none"
         />
 
-        <View style={styles.passwordContainer}>
+        <View style={[styles.passwordContainer, passwordError && { borderColor: "red" }]}>
           <TextInput
-            placeholder="Password"
+            placeholder={passwordError ? "Please fill in password" : "Password"}
             style={styles.inputPassword}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(text) => {
+              setPassword(text);
+              setPasswordError(false);
+            }}
             secureTextEntry={!showPassword}
           />
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
@@ -88,7 +197,7 @@ export default function TeacherLogin({ navigation }) {
             <Text style={styles.bottomText}>Forgot Password?</Text>
           </TouchableOpacity>
 
-          <Text style={{ marginHorizontal: 10, fontWeight: "bold", color: "#000" }}> | </Text>
+          <Text style={{ marginHorizontal: 10, fontWeight: "bold", color: "#000" }}>|</Text>
 
           <TouchableOpacity onPress={() => navigation.navigate("TeacherRegister")}>
             <Text style={styles.bottomText}>Create Account</Text>
@@ -100,66 +209,16 @@ export default function TeacherLogin({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: "center",
-    backgroundColor: "#FFFDE7",
-    alignItems: "center",
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#FF7043",
-    textAlign: "center",
-    marginBottom: 30,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#CCC",
-    borderRadius: 15,
-    padding: 15,
-    marginVertical: 8,
-    backgroundColor: "#FFF",
-    width: "100%",
-  },
-  passwordContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    width: "100%",
-    borderWidth: 1,
-    borderColor: "#CCC",
-    borderRadius: 15,
-    paddingHorizontal: 10,
-    backgroundColor: "#FFF",
-    marginVertical: 8,
-  },
-  inputPassword: {
-    flex: 1,
-    paddingVertical: 15,
-    paddingHorizontal: 0,
-  },
-  button: {
-    backgroundColor: "#FF7043",
-    padding: 15,
-    borderRadius: 25,
-    alignItems: "center",
-    marginTop: 20,
-    width: "100%",
-  },
-  buttonText: {
-    color: "#FFF",
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  bottomRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 20,
-    alignItems: "center",
-  },
-  bottomText: {
-    color: "#0288D1",
-    fontWeight: "bold",
-  },
+  container: { flex: 1, padding: 20, justifyContent: "center", backgroundColor: "#FFFDE7", alignItems: "center" },
+  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#FFFDE7" },
+  backButton: { position: "absolute", top: 50, left: 20, flexDirection: "row", alignItems: "center" },
+  backText: { marginLeft: 5, color: "#FF7043", fontSize: 16, fontWeight: "bold" },
+  title: { fontSize: 28, fontWeight: "bold", color: "#FF7043", textAlign: "center", marginBottom: 30 },
+  input: { borderWidth: 1, borderColor: "#CCC", borderRadius: 15, padding: 15, marginVertical: 8, backgroundColor: "#FFF", width: "100%" },
+  passwordContainer: { flexDirection: "row", alignItems: "center", width: "100%", borderWidth: 1, borderColor: "#CCC", borderRadius: 15, paddingHorizontal: 10, backgroundColor: "#FFF", marginVertical: 8 },
+  inputPassword: { flex: 1, paddingVertical: 15, paddingHorizontal: 0 },
+  button: { backgroundColor: "#FF7043", padding: 15, borderRadius: 25, alignItems: "center", marginTop: 20, width: "100%" },
+  buttonText: { color: "#FFF", fontSize: 18, fontWeight: "bold" },
+  bottomRow: { flexDirection: "row", justifyContent: "center", marginTop: 20, alignItems: "center" },
+  bottomText: { color: "#0288D1", fontWeight: "bold" },
 });

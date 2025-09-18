@@ -1,68 +1,134 @@
 import React, { useEffect, useState } from "react";
 import { 
-  View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator 
+  View, Text, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet, Alert 
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { db } from "../../backend/firebaseConfig";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
 
 export default function StudentListScreen({ navigation }) {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        const snapshot = await getDocs(collection(db, "students"));
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setStudents(data);
-      } catch (error) {
-        console.log("Error fetching students:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  // Fetch all students from Firestore
+  const fetchStudents = async () => {
+    setLoading(true);
+    try {
+      const querySnapshot = await getDocs(collection(db, "students"));
+      const studentsData = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setStudents(studentsData);
+    } catch (error) {
+      console.error("Error fetching students:", error);
+      Alert.alert("Error", "Failed to load students");
+    }
+    setLoading(false);
+  };
 
+  useEffect(() => {
     fetchStudents();
   }, []);
 
-  if (loading) {
-    return (
-      <View style={[styles.container, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator size="large" color="#4caf50" />
-      </View>
-    );
-  }
+  // 🔹 Delete student with confirmation
+ const handleDelete = (id, name) => {
+  Alert.alert(
+    "Confirm Delete",
+    `Are you sure you want to delete ${name}?`,
+    [
+      { text: "Cancel", style: "cancel" },
+      { 
+        text: "Delete", 
+        style: "destructive", 
+        onPress: async () => {
+          try {
+            await deleteDoc(doc(db, "students", id));
+            Alert.alert("Deleted", `${name} has been removed successfully`);
+            // Remove deleted student from state
+            setStudents(prev => prev.filter(student => student.id !== id));
+          } catch (error) {
+            console.error("Delete error:", error);
+            Alert.alert("Error", "Failed to delete student. Check Firestore rules.");
+          }
+        } 
+      }
+    ]
+  );
+};
+
+
+  if (loading) return <ActivityIndicator size="large" style={{ flex: 1 }} color="#FF7043" />;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Students List</Text>
+    <View style={{ flex: 1, backgroundColor: "#FFFDE7" }}>
+      {/* Back Button */}
+      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Ionicons name="arrow-back" size={24} color="#FF7043" />
+        <Text style={styles.backText}>Back</Text>
+      </TouchableOpacity>
 
-      {students.length === 0 ? (
-        <Text style={styles.noStudents}>No students found.</Text>
-      ) : (
-        <FlatList
-          data={students}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <TouchableOpacity 
-              style={styles.studentCard} 
-              onPress={() => navigation.navigate("StudentProfile", { studentId: item.id })} // ✅ pass studentId
+      <FlatList
+        data={students}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ padding: 20 }}
+        renderItem={({ item }) => (
+          <View style={styles.item}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate("StudentProfile", { studentId: item.id })}
+              style={{ flex: 1 }}
             >
-              <Ionicons name="person-outline" size={24} color="#4caf50" style={{ marginRight: 10 }} />
-              <Text style={styles.studentName}>{item.fullName || item.email}</Text>
+              <Text style={styles.name}>{item.fullName}</Text>
+              <Text style={styles.info}>Grade {item.grade} - Section {item.section}</Text>
             </TouchableOpacity>
-          )}
-        />
-      )}
+
+            {/* Delete button */}
+            <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={() => handleDelete(item.id, item.fullName)}
+            >
+              <Ionicons name="trash-outline" size={20} color="#FFF" />
+            </TouchableOpacity>
+          </View>
+        )}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: "#FFFDE7" },
-  title: { fontSize: 24, fontWeight: "bold", color: "#4caf50", textAlign: "center", marginBottom: 20 },
-  noStudents: { fontSize: 16, color: "#888", textAlign: "center", marginTop: 20 },
-  studentCard: { flexDirection: "row", alignItems: "center", backgroundColor: "#E8F5E9", padding: 15, borderRadius: 10, marginBottom: 10 },
-  studentName: { fontSize: 16, fontWeight: "bold", color: "#2E7D32" },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 15,
+    backgroundColor: "#FFFDE7",
+    borderBottomWidth: 1,
+    borderBottomColor: "#FF7043",
+  },
+  backText: {
+    marginLeft: 5,
+    fontSize: 16,
+    color: "#FF7043",
+    fontWeight: "bold",
+  },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 15,
+    backgroundColor: "#FFECB3",
+    marginBottom: 10,
+    borderRadius: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    elevation: 3,
+  },
+  name: { fontSize: 18, fontWeight: "bold", color: "#FF7043" },
+  info: { fontSize: 14, color: "#555", marginTop: 3 },
+  deleteButton: {
+    backgroundColor: "#E53935",
+    padding: 8,
+    borderRadius: 10,
+    marginLeft: 10,
+  },
 });

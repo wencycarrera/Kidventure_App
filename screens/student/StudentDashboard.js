@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, Modal, FlatList, Dimensions, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { collection, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, query, where } from "firebase/firestore";
 import { auth, db } from "../../backend/firebaseConfig";
 
 const windowWidth = Dimensions.get("window").width;
@@ -21,12 +21,13 @@ export default function StudentDashboard({ navigation }) {
     { name: "Activities", screen: "StudentActivitiesScreen", color: "#9C27B0", icon: "list-outline" },
   ];
 
-  // 🔹 Fetch progress and activities
+  // Fetch active activities and progress
   useEffect(() => {
     const fetchProgress = async () => {
       try {
-        // 🔹 Fetch all teacher-created activities
-        const activitiesSnapshot = await getDocs(collection(db, "teacherActivities"));
+        // 🔹 Fetch only active teacher activities
+        const activitiesQuery = query(collection(db, "teacherActivities"), where("active", "==", true));
+        const activitiesSnapshot = await getDocs(activitiesQuery);
         const activitiesData = activitiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
         // 🔹 Fetch student progress for each activity
@@ -39,18 +40,20 @@ export default function StudentDashboard({ navigation }) {
             : { completed: false, score: null };
         }
 
-        // 🔹 Count completed activities for badge display
+        // Count completed activities for badge
         const completedCount = Object.values(progressObj).filter(p => p.completed).length;
         const totalCount = activitiesData.length;
 
-        // 🔹 Update progressData for badges
-        setProgressData(prev => ({
-          ...prev,
-          lessons: prev.lessons || null,
-          exercises: prev.exercises || null,
-          progress: prev.progress || null,
+        setProgressData({
+          lessons: activitiesData.filter(a => a.type === "Lesson").length > 0
+            ? `${Object.values(progressObj).filter((p, i) => activitiesData[i].type === "Lesson" && p.completed).length}/${activitiesData.filter(a => a.type === "Lesson").length}`
+            : "0/0",
+          exercises: activitiesData.filter(a => a.type === "Exercise").length > 0
+            ? `${Object.values(progressObj).filter((p, i) => activitiesData[i].type === "Exercise" && p.completed).length}/${activitiesData.filter(a => a.type === "Exercise").length}`
+            : "0/0",
+          progress: `${completedCount}/${totalCount}`,
           activities: totalCount > 0 ? `${completedCount}/${totalCount}` : "0/0",
-        }));
+        });
       } catch (error) {
         console.log("Error fetching activities progress:", error);
       } finally {
@@ -61,11 +64,11 @@ export default function StudentDashboard({ navigation }) {
     if (studentId) fetchProgress();
   }, [studentId]);
 
-  // 🔹 Logout handler: sign out and navigate to StudentAuthMenu
+  // Logout handler
   const handleLogout = async () => {
     try {
       await auth.signOut();
-      navigation.replace("AuthMenu"); // navigate to auth menu after logout
+      navigation.replace("AuthMenu");
     } catch (error) {
       console.log("Logout error:", error);
     }
@@ -145,7 +148,6 @@ export default function StudentDashboard({ navigation }) {
             <Text style={styles.menuText}> Settings</Text>
           </TouchableOpacity>
 
-          {/* Logout Button */}
           <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={20} color="red" />
             <Text style={[styles.menuText, { color: "red" }]}> Logout</Text>
